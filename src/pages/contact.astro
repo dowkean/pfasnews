@@ -1,0 +1,195 @@
+---
+import I18nKey from "../i18n/i18nKey";
+import { i18n } from "../i18n/translation";
+import MainGridLayout from "../layouts/MainGridLayout.astro";
+---
+
+<MainGridLayout title={i18n(I18nKey.contact)} description="Contact me">
+  <div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative min-h-32">
+    <div class="card-base z-10 px-9 py-6 relative w-full">
+      <h1 class="text-3xl font-bold mb-8 text-center contact-title">Contact</h1>
+      
+      <div id="success-message" class="success-message mb-6 p-4 rounded-lg border hidden">
+        Thank you for your message! I'll get back to you soon.
+      </div>
+      
+      <div id="error-message" class="error-message mb-6 p-4 rounded-lg border hidden">
+        <span id="error-text">Sorry, there was an error sending your message. Please try again.</span>
+      </div>
+
+      <form id="contact-form" action="/api/contact" method="POST" class="space-y-6">
+        <div class="form-group">
+          <label for="name" class="block text-sm font-medium mb-2 form-label">Name</label>
+          <input 
+            type="text" 
+            id="name" 
+            name="name" 
+            required
+            class="w-full px-4 py-3 rounded-lg border transition-colors bg-transparent form-input"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="email" class="block text-sm font-medium mb-2 form-label">Email</label>
+          <input 
+            type="email" 
+            id="email" 
+            name="email" 
+            required
+            class="w-full px-4 py-3 rounded-lg border transition-colors bg-transparent form-input"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="message" class="block text-sm font-medium mb-2 form-label">Message</label>
+          <textarea 
+            id="message" 
+            name="message" 
+            required
+            rows="6"
+            placeholder="Your message here..."
+            class="w-full px-4 py-3 rounded-lg border transition-colors bg-transparent form-input resize-vertical"
+          ></textarea>
+        </div>
+
+        <div class="w-full flex justify-center">
+          <button 
+            type="submit" 
+            class="submit-btn px-8 py-4 font-semibold rounded-lg transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed min-w-32 bg-transparent"
+          >
+            Submit
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</MainGridLayout>
+
+<style>
+  :root {
+    --text-color: #000000;
+    --background-color: #ffffff;
+    --transition: color 0.2s ease, border-color 0.2s ease;
+  }
+
+  [data-theme="dark"], .dark, html[class*="dark"] {
+    --text-color: #ffffff;
+    --background-color: #1a1a1a;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]):not(.light) {
+      --text-color: #ffffff;
+      --background-color: #1a1a1a;
+    }
+  }
+
+  .contact-title, .form-label, .submit-btn, .form-input, .success-message, .error-message {
+    color: var(--text-color) !important;
+    transition: var(--transition);
+  }
+
+  .form-input {
+    background: transparent !important;
+    border: 1px solid var(--text-color) !important;
+    color: var(--text-color) !important;
+    caret-color: var(--text-color) !important;
+    transition: var(--transition);
+  }
+
+  .form-input::-webkit-placeholder, .form-input::-moz-placeholder, .form-input:-ms-placeholder, .form-input::placeholder {
+    color: var(--text-color) !important;
+    opacity: 0.7;
+    transition: var(--transition);
+  }
+
+  .submit-btn {
+    background: transparent !important;
+    border: 1px solid var(--text-color) !important;
+    color: var(--text-color) !important;
+    transition: var(--transition);
+  }
+
+  .submit-btn:hover:not(:disabled) {
+    opacity: 0.85;
+  }
+
+  .success-message, .error-message {
+    border: 1px solid var(--text-color) !important;
+    color: var(--text-color) !important;
+    transition: var(--transition);
+  }
+</style>
+
+<script>
+  function updateThemeColors() {
+    const isDark = document.documentElement.classList.contains('dark') ||
+      document.documentElement.getAttribute('data-theme') === 'dark' ||
+      document.documentElement.className.includes('dark') ||
+      (window.matchMedia('(prefers-color-scheme: dark)').matches &&
+       !document.documentElement.getAttribute('data-theme') &&
+       !document.documentElement.classList.contains('light'));
+    
+    document.documentElement.style.setProperty('--text-color', isDark ? '#ffffff' : '#000000');
+    document.documentElement.style.setProperty('--background-color', isDark ? '#1a1a1a' : '#ffffff');
+  }
+
+  updateThemeColors();
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', updateThemeColors);
+  const observer = new MutationObserver(updateThemeColors);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+
+  document.getElementById('contact-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const formData = new FormData(form);
+    const submitBtn = form.querySelector('.submit-btn');
+    const successMsg = document.getElementById('success-message');
+    const errorMsg = document.getElementById('error-message');
+    const errorText = document.getElementById('error-text');
+    
+    successMsg?.classList.add('hidden');
+    errorMsg?.classList.add('hidden');
+    
+    const originalText = submitBtn.textContent;
+    submitBtn.textContent = 'Sending...';
+    submitBtn.disabled = true;
+    
+    try {
+      // 将 FormData 转换为 JSON，因为你的 API 接受 JSON 格式
+      const data = {
+        name: formData.get('name'),
+        email: formData.get('email'),
+        message: formData.get('message')
+      };
+
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
+      });
+      
+      const result = await response.json();
+      
+      if (response.ok && result.success) {
+        successMsg?.classList.remove('hidden');
+        form.reset();
+        console.log('Email sent successfully:', result.emailId);
+      } else {
+        const errorMessage = result.message || result.error || 'Failed to send message';
+        throw new Error(errorMessage);
+      }
+    } catch (error) {
+      console.error('Contact form error:', error);
+      if (errorText) {
+        errorText.textContent = error.message || 'Sorry, there was an error sending your message. Please try again.';
+      }
+      errorMsg?.classList.remove('hidden');
+    } finally {
+      submitBtn.textContent = originalText;
+      submitBtn.disabled = false;
+    }
+  });
+</script>
