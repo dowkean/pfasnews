@@ -1,150 +1,136 @@
-// src/pages/api/contact.js
-export async function POST(context) {
-  console.log('🚀🚀🚀 Astro Contact API CALLED!!! 🚀🚀🚀');
-  console.log('Time:', new Date().toISOString());
+---
+// src/pages/Contact.astro
+import Button from "./ui/button.astro";
+---
 
-  try {
-    const { request } = context;
-    console.log('📥 Request received');
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Contact | My Blog</title>
+  </head>
+  <body>
+    <h1>Contact Me</h1>
+    <form
+      action="/api/contact"
+      method="POST"
+      id="form"
+      class="needs-validation"
+      data-astro-reload
+      novalidate
+    >
+      <input type="checkbox" class="hidden" style="display:none" name="botcheck" />
+      <div class="mb-5">
+        <input
+          type="text"
+          placeholder="Full Name"
+          required
+          class="w-full px-4 py-3 border placeholder:text-slate-400 rounded-md outline-none focus:ring-4 border-slate-300 focus:border-slate-600 ring-slate-100"
+          name="name"
+        />
+        <div class="empty-feedback invalid-feedback text-red-400 text-sm mt-1">
+          Please provide your full name.
+        </div>
+      </div>
+      <div class="mb-5">
+        <label for="email_address" class="sr-only">Email Address</label>
+        <input
+          id="email_address"
+          type="email"
+          placeholder="Email Address"
+          name="email"
+          required
+          class="w-full px-4 py-3 border placeholder:text-slate-400 rounded-md outline-none focus:ring-4 border-slate-300 focus:border-slate-600 ring-slate-100"
+        />
+        <div class="empty-feedback text-red-400 text-sm mt-1">
+          Please provide your email address.
+        </div>
+        <div class="invalid-feedback text-red-400 text-sm mt-1">
+          Please provide a valid email address.
+        </div>
+      </div>
+      <div class="mb-3">
+        <textarea
+          name="message"
+          required
+          placeholder="Your Message"
+          class="w-full px-4 py-3 border placeholder:text-slate-400 rounded-md outline-none h-36 focus:ring-4 border-slate-300 focus:border-slate-600 ring-slate-100"
+        ></textarea>
+        <div class="empty-feedback invalid-feedback text-red-400 text-sm mt-1">
+          Please enter your message.
+        </div>
+      </div>
+      <Button type="submit" size="lg" block>Send Message</Button>
+      <div id="result" class="mt-3 text-center"></div>
+    </form>
+  </body>
+</html>
 
-    const contentType = request.headers.get('content-type') || '';
-    console.log('Content-Type:', contentType);
-
-    let data;
-    if (contentType.includes('application/json')) {
-      const text = await request.text();
-      if (!text || text.trim() === '') {
-        throw new Error('Empty request body');
-      }
-      data = JSON.parse(text);
-      console.log('📋 JSON data parsed successfully');
-    } else if (contentType.includes('multipart/form-data') || contentType.includes('form-urlencoded')) {
-      const formData = await request.formData();
-      data = {
-        name: formData.get('name'),
-        email: formData.get('email'),
-        message: formData.get('message'),
-      };
-      console.log('📋 FormData parsed successfully');
-    } else {
-      return new Response(
-        JSON.stringify({ error: 'Unsupported Content-Type' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    const { name, email, message } = data;
-
-    // 验证必填字段
-    if (!name || !email || !message) {
-      console.log('Missing fields:', { name: !!name, email: !!email, message: !!message });
-      return new Response(
-        JSON.stringify({ error: 'All fields are required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // 验证字段格式
-    if (typeof name !== 'string' || name.length > 100) {
-      return new Response(
-        JSON.stringify({ error: 'Invalid name: must be a string and less than 100 characters' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (typeof email !== 'string' || !emailRegex.test(email)) {
-      return new Response(
-        JSON.stringify({ error: 'Invalid email format' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-    if (typeof message !== 'string' || message.length > 1000) {
-      return new Response(
-        JSON.stringify({ error: 'Invalid message: must be a string and less than 1000 characters' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    console.log('✨ FORM SUBMISSION DATA:');
-    console.log('Name:', name);
-    console.log('Email:', email);
-    console.log('Message:', message);
-
-    // 检查环境变量
-    const accessKey = import.meta.env.WEB3FORMS_ACCESS_KEY;
-    if (!accessKey) {
-      console.log('❌ WEB3FORMS_ACCESS_KEY not found');
-      return new Response(
-        JSON.stringify({ error: 'Server configuration error' }),
-        { status: 500, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // 使用 Web3Forms API 发送邮件
-    const formData = new FormData();
-    formData.append('access_key', accessKey);
-    formData.append('name', name);
-    formData.append('email', email);
-    formData.append('message', message);
-    formData.append('subject', `New Contact Form Message from ${name}`);
-    formData.append('from_name', 'Website Contact Form');
-    formData.append('to_name', 'Dow Kean');
-
-    console.log('📤 Sending to Web3Forms...');
-
-    const response = await fetch('https://api.web3forms.com/submit', {
-      method: 'POST',
-      body: formData,
-    });
-
-    console.log('Web3Forms Response Status:', response.status);
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.log('Web3Forms Error Response:', errorText);
-      let errorMessage = 'Failed to send message to Web3Forms';
-      if (response.status === 429) {
-        errorMessage = 'Submission limit reached. Please try again later.';
-      }
-      throw new Error(`${errorMessage} (Status: ${response.status})`);
-    }
-
-    const result = await response.json();
-    console.log('Web3Forms Response:', result);
-
-    if (result.success) {
-      console.log('📧 Email sent successfully via Web3Forms');
-      return new Response(
-        JSON.stringify({
-          success: true,
-          message: 'Message sent successfully!',
-          submissionId: result.message || 'submitted',
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
-    } else {
-      throw new Error(`Web3Forms Error: ${result.message || 'Unknown error'}`);
-    }
-  } catch (error) {
-    console.log('💥💥💥 ERROR:', error.message);
-    console.log('Stack:', error.stack);
-    return new Response(
-      JSON.stringify({ error: 'Failed to send message. Please try again later.', details: error.message }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
-    );
+<style>
+  .invalid-feedback,
+  .empty-feedback {
+    display: none;
   }
-}
+  .was-validated :placeholder-shown:invalid ~ .empty-feedback {
+    display: block;
+  }
+  .was-validated :not(:placeholder-shown):invalid ~ .invalid-feedback {
+    display: block;
+  }
+  .is-invalid,
+  .was-validated :invalid {
+    border-color: #dc3545;
+  }
+</style>
 
-export async function GET(context) {
-  console.log('🔍 GET request to contact API');
-  const accessKey = import.meta.env.WEB3FORMS_ACCESS_KEY;
-  const hasKey = !!accessKey;
+<script is:inline>
+  document.addEventListener("DOMContentLoaded", () => {
+    const form = document.getElementById("form");
+    const result = document.getElementById("result");
 
-  return new Response(
-    JSON.stringify({ 
-      message: 'Contact API is working with Web3Forms integration!',
-      hasAccessKey: hasKey,
-    }),
-    { status: 200, headers: { 'Content-Type': 'application/json' } }
-  );
-}
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      form.classList.add("was-validated");
+      if (!form.checkValidity()) {
+        form.querySelectorAll(":invalid")[0].focus();
+        return;
+      }
+      const formData = new FormData(form);
+      const object = Object.fromEntries(formData);
+      const json = JSON.stringify(object);
+
+      result.innerHTML = "Sending...";
+
+      fetch("/api/contact", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: json,
+      })
+        .then(async (response) => {
+          let json = await response.json();
+          if (response.status === 200) {
+            result.classList.add("text-green-500");
+            result.innerHTML = json.message;
+          } else {
+            console.log(response);
+            result.classList.add("text-red-500");
+            result.innerHTML = json.error || "Failed to send message.";
+          }
+        })
+        .catch((error) => {
+          console.error(error);
+          result.classList.add("text-red-500");
+          result.innerHTML = "Something went wrong!";
+        })
+        .then(function () {
+          form.reset();
+          form.classList.remove("was-validated");
+          setTimeout(() => {
+            result.style.display = "none";
+          }, 5000);
+        });
+    });
+  });
+</script>
