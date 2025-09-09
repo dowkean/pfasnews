@@ -1,5 +1,4 @@
 // src/pages/api/contact.js
-
 export async function POST(context) {
   console.log('🚀🚀🚀 Astro Contact API CALLED!!! 🚀🚀🚀');
   console.log('Time:', new Date().toISOString());
@@ -8,7 +7,6 @@ export async function POST(context) {
     const { request } = context;
     console.log('📥 Request received');
 
-    // 检查 Content-Type
     const contentType = request.headers.get('content-type') || '';
     console.log('Content-Type:', contentType);
 
@@ -37,7 +35,7 @@ export async function POST(context) {
 
     const { name, email, message } = data;
 
-    // 验证字段
+    // 验证必填字段
     if (!name || !email || !message) {
       console.log('Missing fields:', { name: !!name, email: !!email, message: !!message });
       return new Response(
@@ -46,14 +44,13 @@ export async function POST(context) {
       );
     }
 
-    // 更严格的验证
+    // 验证字段格式
     if (typeof name !== 'string' || name.length > 100) {
       return new Response(
         JSON.stringify({ error: 'Invalid name: must be a string and less than 100 characters' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
-
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (typeof email !== 'string' || !emailRegex.test(email)) {
       return new Response(
@@ -61,7 +58,6 @@ export async function POST(context) {
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
-
     if (typeof message !== 'string' || message.length > 1000) {
       return new Response(
         JSON.stringify({ error: 'Invalid message: must be a string and less than 1000 characters' }),
@@ -103,4 +99,52 @@ export async function POST(context) {
 
     console.log('Web3Forms Response Status:', response.status);
 
-    if (!response.ok)
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.log('Web3Forms Error Response:', errorText);
+      let errorMessage = 'Failed to send message to Web3Forms';
+      if (response.status === 429) {
+        errorMessage = 'Submission limit reached. Please try again later.';
+      }
+      throw new Error(`${errorMessage} (Status: ${response.status})`);
+    }
+
+    const result = await response.json();
+    console.log('Web3Forms Response:', result);
+
+    if (result.success) {
+      console.log('📧 Email sent successfully via Web3Forms');
+      return new Response(
+        JSON.stringify({
+          success: true,
+          message: 'Message sent successfully!',
+          submissionId: result.message || 'submitted',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    } else {
+      throw new Error(`Web3Forms Error: ${result.message || 'Unknown error'}`);
+    }
+  } catch (error) {
+    console.log('💥💥💥 ERROR:', error.message);
+    console.log('Stack:', error.stack);
+    return new Response(
+      JSON.stringify({ error: 'Failed to send message. Please try again later.', details: error.message }),
+      { status: 500, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+}
+
+export async function GET(context) {
+  console.log('🔍 GET request to contact API');
+  const accessKey = import.meta.env.WEB3FORMS_ACCESS_KEY;
+  const hasKey = !!accessKey;
+
+  return new Response(
+    JSON.stringify({ 
+      message: 'Contact API is working with Web3Forms integration!',
+      hasAccessKey: hasKey,
+    }),
+    { status: 200, headers: { 'Content-Type': 'application/json' } }
+  );
+}
