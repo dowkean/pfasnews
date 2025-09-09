@@ -29,7 +29,6 @@ export default defineConfig({
 	site: "https://fuwari.vercel.app/",
 	base: "/",
 	trailingSlash: "always",
-	output: "static", // 添加此行以明确指定静态生成
 	integrations: [
 		tailwind({
 			nesting: true,
