@@ -1,7 +1,4 @@
 // src/pages/api/contact.js
-import { Resend } from 'resend';
-
-const resend = new Resend(import.meta.env.RESEND_API_KEY);
 
 export async function POST(context) {
     console.log('🚀🚀🚀 Astro Contact API CALLED!!! 🚀🚀🚀');
@@ -33,60 +30,56 @@ export async function POST(context) {
         console.log('Email:', email);
         console.log('Message:', message);
         
-        // 发送邮件使用 Resend
-        const emailResult = await resend.emails.send({
-            from: 'onboarding@resend.dev', // 替换为你的域名
-            to: ['dowkean@gmail.com'], // 替换为你的邮箱
-            subject: `New Contact Form Message from ${name}`,
-            html: `
-                <h2>New Contact Form Submission</h2>
-                <p><strong>Name:</strong> ${name}</p>
-                <p><strong>Email:</strong> ${email}</p>
-                <p><strong>Message:</strong></p>
-                <p>${message.replace(/\n/g, '<br>')}</p>
-                <hr>
-                <p><small>Sent from your website contact form</small></p>
-            `,
-            text: `
-                New Contact Form Submission
-                
-                Name: ${name}
-                Email: ${email}
-                Message: ${message}
-                
-                Sent from your website contact form
-            `
+        // 使用 Web3Forms API 发送邮件
+        const formData = new FormData();
+        formData.append('access_key', import.meta.env.WEB3FORMS_ACCESS_KEY); // 你需要设置这个环境变量
+        formData.append('name', name);
+        formData.append('email', email);
+        formData.append('message', message);
+        formData.append('subject', `New Contact Form Message from ${name}`);
+        
+        // 可选：添加更多字段
+        formData.append('from_name', 'Website Contact Form');
+        formData.append('to_name', 'Dow Kean');
+        
+        // 发送到 Web3Forms
+        const response = await fetch('https://api.web3forms.com/submit', {
+            method: 'POST',
+            body: formData
         });
         
-        console.log('📧 Email sent successfully:', emailResult);
-        console.log('✨✨✨✨✨✨✨✨✨✨✨✨✨✨');
+        const result = await response.json();
         
-        return new Response(
-            JSON.stringify({
-                success: true,
-                message: 'Message sent successfully!',
-                emailId: emailResult.id
-            }),
-            {
-                status: 200,
-                headers: {
-                    'Content-Type': 'application/json'
+        if (response.ok && result.success) {
+            console.log('📧 Email sent successfully via Web3Forms');
+            console.log('Web3Forms Response:', result);
+            console.log('✨✨✨✨✨✨✨✨✨✨✨✨✨✨');
+            
+            return new Response(
+                JSON.stringify({
+                    success: true,
+                    message: 'Message sent successfully!',
+                    submissionId: result.message || 'submitted'
+                }),
+                {
+                    status: 200,
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
                 }
-            }
-        );
+            );
+        } else {
+            throw new Error(`Web3Forms Error: ${result.message || 'Unknown error'}`);
+        }
         
     } catch (error) {
         console.log('💥💥💥 ERROR:', error.message);
         console.log('Stack:', error.stack);
         
-        // 如果是 Resend API 错误，提供更详细的信息
-        if (error.name === 'ResendError') {
-            console.log('Resend API Error:', error);
-        }
-        
         return new Response(
             JSON.stringify({ 
-                error: 'Failed to send message. Please try again later.' 
+                error: 'Failed to send message. Please try again later.',
+                details: error.message // 开发时可以看到详细错误，生产环境可以移除
             }),
             {
                 status: 500,
@@ -102,7 +95,7 @@ export async function GET(context) {
     console.log('🔍 GET request to contact API');
     return new Response(
         JSON.stringify({ 
-            message: 'Contact API is working with Resend integration!' 
+            message: 'Contact API is working with Web3Forms integration!' 
         }),
         {
             status: 200,
