@@ -17,67 +17,44 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
         <span id="error-text">Sorry, there was an error sending your message. Please try again.</span>
       </div>
 
-      <form
-        id="contact-form"
-        action="https://api.web3forms.com/submit"
-        method="POST"
-        class="space-y-6 needs-validation"
-        novalidate
-      >
-        <!-- 使用环境变量加载 Web3Forms Access Key -->
-        <input type="hidden" name="access_key" value={import.meta.env.PUBLIC_WEB3FORMS_ACCESS_KEY || "YOUR_ACCESS_KEY_HERE"} />
-        <!-- 防机器人字段 -->
-        <input type="checkbox" class="hidden" style="display:none" name="botcheck" />
-
+      <form id="contact-form" action="/api/contact" method="POST" class="space-y-6">
         <div class="form-group">
           <label for="name" class="block text-sm font-medium mb-2 form-label">Name</label>
-          <input
-            type="text"
-            id="name"
-            name="name"
+          <input 
+            type="text" 
+            id="name" 
+            name="name" 
             required
             class="w-full px-4 py-3 rounded-lg border transition-colors bg-transparent form-input"
           >
-          <div class="empty-feedback invalid-feedback text-red-400 text-sm mt-1 hidden">
-            Please provide your name.
-          </div>
         </div>
 
         <div class="form-group">
           <label for="email" class="block text-sm font-medium mb-2 form-label">Email</label>
-          <input
-            type="email"
-            id="email"
-            name="email"
+          <input 
+            type="email" 
+            id="email" 
+            name="email" 
             required
             class="w-full px-4 py-3 rounded-lg border transition-colors bg-transparent form-input"
           >
-          <div class="empty-feedback text-red-400 text-sm mt-1 hidden">
-            Please provide your email address.
-          </div>
-          <div class="invalid-feedback text-red-400 text-sm mt-1 hidden">
-            Please provide a valid email address.
-          </div>
         </div>
 
         <div class="form-group">
           <label for="message" class="block text-sm font-medium mb-2 form-label">Message</label>
-          <textarea
-            id="message"
-            name="message"
+          <textarea 
+            id="message" 
+            name="message" 
             required
             rows="6"
             placeholder="Your message here..."
             class="w-full px-4 py-3 rounded-lg border transition-colors bg-transparent form-input resize-vertical"
           ></textarea>
-          <div class="empty-feedback invalid-feedback text-red-400 text-sm mt-1 hidden">
-            Please enter your message.
-          </div>
         </div>
 
         <div class="w-full flex justify-center">
-          <button
-            type="submit"
+          <button 
+            type="submit" 
             class="submit-btn px-8 py-4 font-semibold rounded-lg transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed min-w-32 bg-transparent"
           >
             Submit
@@ -142,27 +119,9 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
     color: var(--text-color) !important;
     transition: var(--transition);
   }
-
-  .invalid-feedback,
-  .empty-feedback {
-    display: none;
-  }
-
-  .was-validated :placeholder-shown:invalid ~ .empty-feedback {
-    display: block;
-  }
-
-  .was-validated :not(:placeholder-shown):invalid ~ .invalid-feedback {
-    display: block;
-  }
-
-  .is-invalid,
-  .was-validated :invalid {
-    border-color: #dc3545 !important;
-  }
 </style>
 
-<script is:inline>
+<script>
   function updateThemeColors() {
     const isDark = document.documentElement.classList.contains('dark') ||
       document.documentElement.getAttribute('data-theme') === 'dark' ||
@@ -180,63 +139,57 @@ import MainGridLayout from "../layouts/MainGridLayout.astro";
   const observer = new MutationObserver(updateThemeColors);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
 
-  document.getElementById('contact-form')?.addEventListener('submit', function (e) {
+  document.getElementById('contact-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.target;
+    const formData = new FormData(form);
+    const submitBtn = form.querySelector('.submit-btn');
     const successMsg = document.getElementById('success-message');
     const errorMsg = document.getElementById('error-message');
     const errorText = document.getElementById('error-text');
-    const submitBtn = form.querySelector('.submit-btn');
-
-    form.classList.add('was-validated');
-    if (!form.checkValidity()) {
-      form.querySelectorAll(':invalid')[0].focus();
-      return;
-    }
-
+    
     successMsg?.classList.add('hidden');
     errorMsg?.classList.add('hidden');
-
+    
     const originalText = submitBtn.textContent;
     submitBtn.textContent = 'Sending...';
     submitBtn.disabled = true;
+    
+    try {
+      // 将 FormData 转换为 JSON，因为你的 API 接受 JSON 格式
+      const data = {
+        name: formData.get('name'),
+        email: formData.get('email'),
+        message: formData.get('message')
+      };
 
-    const formData = new FormData(form);
-    const object = Object.fromEntries(formData);
-    const json = JSON.stringify(object);
-
-    fetch('https://api.web3forms.com/submit', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-      },
-      body: json,
-    })
-      .then(async (response) => {
-        const json = await response.json();
-        if (response.status === 200) {
-          successMsg?.classList.remove('hidden');
-          form.reset();
-          form.classList.remove('was-validated');
-        } else {
-          console.log('Web3Forms Error:', json);
-          errorText.textContent = json.message || 'Failed to send message. Please try again.';
-          errorMsg?.classList.remove('hidden');
-        }
-      })
-      .catch((error) => {
-        console.error('Contact form error:', error);
-        errorText.textContent = 'Something went wrong! Please try again later.';
-        errorMsg?.classList.remove('hidden');
-      })
-      .then(() => {
-        submitBtn.textContent = originalText;
-        submitBtn.disabled = false;
-        setTimeout(() => {
-          successMsg?.classList.add('hidden');
-          errorMsg?.classList.add('hidden');
-        }, 5000);
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(data)
       });
+      
+      const result = await response.json();
+      
+      if (response.ok && result.success) {
+        successMsg?.classList.remove('hidden');
+        form.reset();
+        console.log('Email sent successfully:', result.emailId);
+      } else {
+        const errorMessage = result.message || result.error || 'Failed to send message';
+        throw new Error(errorMessage);
+      }
+    } catch (error) {
+      console.error('Contact form error:', error);
+      if (errorText) {
+        errorText.textContent = error.message || 'Sorry, there was an error sending your message. Please try again.';
+      }
+      errorMsg?.classList.remove('hidden');
+    } finally {
+      submitBtn.textContent = originalText;
+      submitBtn.disabled = false;
+    }
   });
 </script>
